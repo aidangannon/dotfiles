@@ -37,8 +37,10 @@ require("lazy").setup({
     require("plugins.test"),
     require("plugins.files").files,
     require("plugins.files").explorer,
+    require("plugins.files").windows,
     require("plugins.markdown"),
     require("plugins.files").lsp,
+    require("plugins.review"),
     {
         "folke/lazydev.nvim",
         ft = "lua",
