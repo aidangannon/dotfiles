@@ -278,3 +278,17 @@ spacectl-secret()
 
     spacectl stack environment setvar --id "$stack" --write-only "$name" "$value"
 }
+
+
+spacectl-delete-var()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    local name=${2:-$(spacectl stack environment list --id "$stack" 2>/dev/null | tail -n +2 | fzf --prompt='var> ' | awk '{print $1}')}
+
+    [[ -z $name ]] && return
+
+    spacectl stack environment delete --id "$stack" "$name"
+}
