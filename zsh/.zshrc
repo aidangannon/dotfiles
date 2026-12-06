@@ -90,7 +90,12 @@ trf-dbg() {
   fi
 }
 alias netrun-dbg='VSTEST_HOST_DEBUG=1 dotnet run'
-alias checkout='git checkout $(git branch | fzf)'
+unalias checkout 2>/dev/null
+checkout() {
+  local branch
+  branch=$(git branch -a --format='%(refname:short)' | grep -v 'HEAD' | sed 's#^origin/##' | sort -u | fzf) || return
+  git checkout "$branch"
+}
 alias merge='git merge $(git branch | fzf)'
 alias add='git add $(git ls-files -m | fzf)'
 
