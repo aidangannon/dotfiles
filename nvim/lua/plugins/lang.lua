@@ -60,7 +60,19 @@ lsp_keymaps()
 return {
     navigation = {
         "stevearc/aerial.nvim",
-        opts = {},
+        opts = {
+            filter_kind = {
+                "Class",
+                "Constructor",
+                "Enum",
+                "Function",
+                "Interface",
+                "Module",
+                "Method",
+                "Struct",
+                "Property",
+            },
+        },
         keys = code_navigation_keys
     },
     ats = {

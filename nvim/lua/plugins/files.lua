@@ -2,7 +2,19 @@ local snacks_keymaps = {
     { "<leader>ff", function() require("fzf-lua").files() end },
     { "<leader>fg", function() require("fzf-lua").live_grep() end },
     { "<leader>fs", function() require("fzf-lua").lsp_document_symbols() end },
-    { "<leader>fS", function() require("fzf-lua").lsp_workspace_symbols() end },
+    { "<leader>fS", function() require("fzf-lua").lsp_live_workspace_symbols() end },
+    { "<leader>fl", function() require("fzf-lua").grep_curbuf() end },
+}
+
+local window_picker_keymaps = {
+    {
+        "<leader>p",
+        function()
+            local win = require("window-picker").pick_window()
+            if win then vim.api.nvim_set_current_win(win) end
+        end,
+        desc = "Pick window",
+    },
 }
 
 local function nvim_tree_keymaps()
@@ -26,6 +38,20 @@ return {
         },
         config = function()
             require("lsp-file-operations").setup()
+        end
+    },
+    windows = {
+        "s1n7ax/nvim-window-picker",
+        version = "2.*",
+        keys = window_picker_keymaps,
+        config = function()
+            require("window-picker").setup({
+                hint = "floating-big-letter",
+                selection_chars = "1234567890",
+                filter_rules = {
+                    bo = { filetype = {}, buftype = {} },
+                },
+            })
         end
     },
     files = {

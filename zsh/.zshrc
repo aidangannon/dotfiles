@@ -45,7 +45,9 @@ zle -N zle-line-init
 zle -N zle-keymap-select
 
 autoload -Uz compinit
+autoload -Uz bashcompinit
 compinit
+bashcompinit
 
 eval "$(starship init zsh)"
 
@@ -88,9 +90,21 @@ trf-dbg() {
   fi
 }
 alias netrun-dbg='VSTEST_HOST_DEBUG=1 dotnet run'
-alias checkout='git checkout $(git branch | fzf)'
+unalias checkout 2>/dev/null
+checkout() {
+  local branch
+  branch=$(git branch -a --format='%(refname:short)' | grep -v 'HEAD' | sed 's#^origin/##' | sort -u | fzf) || return
+  git checkout "$branch"
+}
 alias merge='git merge $(git branch | fzf)'
 alias add='git add $(git ls-files -m | fzf)'
+
+show-commit() {
+  local sha=$(git log --oneline --all --color=always \
+    | fzf --ansi --no-sort --preview 'git show --stat --color=always {1}' \
+    | awk '{print $1}')
+  [ -n "$sha" ] && git show "$sha"
+}
 
 echo -e "\033[1;37m"
 echo "                                                          "
@@ -147,3 +161,139 @@ fkill() {
 }
 
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+
+function vi-yank-pbcopy {
+  zle vi-yank
+  print -rn -- "$CUTBUFFER" | pbcopy
+}
+zle -N vi-yank-pbcopy
+bindkey -M vicmd 'y' vi-yank-pbcopy
+bindkey -M visual 'y' vi-yank-pbcopy
+
+function vi-yank-whole-line-pbcopy {
+  zle vi-yank-whole-line
+  print -rn -- "$CUTBUFFER" | pbcopy
+}
+zle -N vi-yank-whole-line-pbcopy
+bindkey -M vicmd 'Y' vi-yank-whole-line-pbcopy
+
+
+_grun_pick() {
+  gh run list --limit 20 --json databaseId,status,conclusion,workflowName,headBranch,displayTitle \
+    -q '.[] | [.databaseId, "\(.status)/\(.conclusion)", .workflowName, .headBranch, .displayTitle] | @tsv' \
+    | fzf --delimiter '\t' --with-nth 2.. --header 'pick a run' | cut -f1
+}
+
+_grun_status() { gh run view "$1" --json status -q .status }
+
+_GRUN_STEPS_JQ='
+  def icon: if .status == "completed"
+              then (if .conclusion == "success" then "✓" elif .conclusion == "skipped" then "-" else "X" end)
+            elif .status == "in_progress" then "*"
+            else "·" end;
+  def noise: .status == "completed" and .conclusion != "failure"
+             and (.name | test("^(Set up|Post |Complete|Initialize|Stop)"));
+  "\(.workflowName) · \(.displayTitle) · \(.status) \(.conclusion)",
+  (.jobs[] | "\n\(icon) \(.name)", (.steps[]? | select(noise | not) | "    \(icon) \(.name)"))
+'
+
+grun-steps() {
+  local run=${1:-$(_grun_pick)}
+  [ -z "$run" ] && return
+  local out
+  while :; do
+    out=$(gh run view "$run" --json status,conclusion,workflowName,displayTitle,jobs -q "$_GRUN_STEPS_JQ")
+    clear; print -r -- "$out"
+    [[ $(_grun_status "$run") == completed ]] && break
+    sleep 3
+  done
+}
+
+_grun_new_lines() {
+  local log
+  log=$(gh api "repos/{owner}/{repo}/actions/jobs/$1/logs" 2>/dev/null) || { REPLY=$3; return }
+  print -r -- "$log" | tail -n +$(( $3 + 1 )) | awk -v prefix="[$2] " '{print prefix $0}'
+  REPLY=$(print -r -- "$log" | wc -l | tr -d ' ')
+}
+
+grun-logs() {
+  local run=${1:-$(_grun_pick)}
+  [ -z "$run" ] && return
+  local -A lines_seen job_state
+  local id state name run_state
+  while :; do
+    run_state=$(_grun_status "$run")
+    while IFS=$'\t' read -r id state name; do
+      if [[ $state != "${job_state[$id]}" ]]; then
+        print -r -- "-- [$name] $state"
+        job_state[$id]=$state
+      fi
+      [[ $state == queued ]] && continue
+      _grun_new_lines "$id" "$name" "${lines_seen[$id]:-0}"
+      lines_seen[$id]=$REPLY
+    done < <(gh run view "$run" --json jobs -q '.jobs[] | [.databaseId, .status, .name] | @tsv')
+    [[ $run_state == completed ]] && break
+    sleep 2
+  done
+  gh run view "$run" --json conclusion -q '"run \(.conclusion)"'
+}
+
+spacectl-deny()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    local run=$(spacectl stack run list --id "$stack" -o json | jq -r '.[] | select(.state == "UNCONFIRMED") |"\(.id)  \(.createdAt | strftime("%Y-%m-%d %H:%M"))  \(.title)"' | fzf | awk '{print $1}')
+
+    [[ -z $run ]] && return
+
+    spacectl stack discard --id "$stack" --run "$run"
+}
+
+
+spacectl-approve()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    local run=$(spacectl stack run list --id "$stack" -o json | jq -r '.[] | select(.state == "UNCONFIRMED") |"\(.id)  \(.createdAt | strftime("%Y-%m-%d %H:%M"))  \(.title)"' | fzf | awk '{print $1}')
+
+    [[ -z $run ]] && return
+
+    spacectl stack approve --id "$stack" --run "$run"
+}
+
+
+spacectl-secret()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    local name=${2:-}
+    [[ -z $name ]] && read "name?env var name> "
+    [[ -z $name ]] && return
+
+    local value
+    read -s "value?value for $name> "
+    echo
+    [[ -z $value ]] && return
+
+    spacectl stack environment setvar --id "$stack" --write-only "$name" "$value"
+}
+
+
+spacectl-delete-var()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    local name=${2:-$(spacectl stack environment list --id "$stack" 2>/dev/null | tail -n +2 | fzf --prompt='var> ' | awk '{print $1}')}
+
+    [[ -z $name ]] && return
+
+    spacectl stack environment delete --id "$stack" "$name"
+}
