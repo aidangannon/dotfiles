@@ -297,3 +297,22 @@ spacectl-delete-var()
 
     spacectl stack environment delete --id "$stack" "$name"
 }
+
+fzf-copy()
+{
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        ls -a | fzf | pbcopy
+    elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
+        ls -a | fzf | wl-copy
+    fi
+
+}
+
+fzf-cd()
+{
+    local dir=$(ls -a | fzf)
+
+    [[ -z $dir ]] && return
+
+    cd $dir
+}
