@@ -297,3 +297,25 @@ spacectl-delete-var()
 
     spacectl stack environment delete --id "$stack" "$name"
 }
+
+
+spacectl-list-secrets()
+{
+    local stack=$(spacectl stack list -o json --search "$1" | jq -r '.[].id' | fzf --prompt='stack> ')
+
+    [[ -z $stack ]] && return
+
+    spacectl stack environment list --id "$stack"
+}
+
+
+pr-url()
+{
+    gh pr list --json title,url | jq -r '.[] | [.title,.url] | @tsv' | fzf --prompt='stack> ' -d '\t' | awk -F'\t' '{print $2}' | pbcopy
+}
+
+
+pr-branch()
+{
+    gh pr list --json title,headRefName | jq -r '.[] | [.title,.headRefName] | @tsv' | fzf --prompt='stack> ' -d '\t' | awk -F'\t' '{print $2}' | pbcopy
+}
