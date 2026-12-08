@@ -5,7 +5,7 @@ set $mod Mod4
 set $term alacritty
 set $menu wofi --show drun
 
-output * bg /home/aidan/Downloads/4294-original.jpg fill
+output * bg /home/aidan/repos/dotfiles/img/heatmiser.jpg fill
 
 # Disable the laptop panel when the lid is closed, re-enable when opened
 bindswitch --reload lid:on output eDP-1 disable
