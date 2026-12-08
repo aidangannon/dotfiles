@@ -47,7 +47,9 @@ uninstall:
 .PHONY: install-root
 install-root: uninstall-root
 	sudo ln -sf $(CURDIR)/keyd/default.conf /etc/keyd/default.conf
+	sudo ln -sf $(CURDIR)/tlp/01-local.conf /etc/tlp.d/01-local.conf
 
 .PHONY: uninstall-root
 uninstall-root:
 	sudo rm -rf /etc/keyd/default.conf
+	sudo rm -rf /etc/tlp.d/01-local.conf

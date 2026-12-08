@@ -298,6 +298,7 @@ spacectl-delete-var()
     spacectl stack environment delete --id "$stack" "$name"
 }
 
+<<<<<<< HEAD
 
 spacectl-list-secrets()
 {
@@ -318,4 +319,23 @@ pr-url()
 pr-branch()
 {
     gh pr list --json title,headRefName | jq -r '.[] | [.title,.headRefName] | @tsv' | fzf --prompt='stack> ' -d '\t' | awk -F'\t' '{print $2}' | pbcopy
+=======
+fzf-copy()
+{
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        ls -a | fzf | pbcopy
+    elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
+        ls -a | fzf | wl-copy
+    fi
+
+}
+
+fzf-cd()
+{
+    local dir=$(ls -a | fzf)
+
+    [[ -z $dir ]] && return
+
+    cd $dir
+>>>>>>> bcf4b2c0d71e2621bad74ebae3796c08a035cb65
 }
