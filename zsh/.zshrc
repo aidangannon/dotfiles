@@ -316,3 +316,5 @@ fzf-cd()
 
     cd $dir
 }
+
+[ -f "/home/aidan/.local/share/vastai/env.sh" ] && . "/home/aidan/.local/share/vastai/env.sh"  # vastai shell setup
